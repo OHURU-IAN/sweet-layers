@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE_NAME,
   checkPassword,
   createSessionToken,
+  SESSION_TTL_SECONDS,
 } from "@/lib/auth";
 
 export async function login(
@@ -18,13 +19,21 @@ export async function login(
     return { error: "Incorrect password. Please try again." };
   }
 
+  let token: string;
+  try {
+    token = createSessionToken();
+  } catch (error) {
+    console.error(error);
+    return { error: "Login is unavailable: the server's SESSION_SECRET is not configured." };
+  }
+
   const store = await cookies();
-  store.set(SESSION_COOKIE_NAME, createSessionToken(), {
+  store.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 7, // 7 days
+    maxAge: SESSION_TTL_SECONDS,
   });
 
   redirect("/admin");

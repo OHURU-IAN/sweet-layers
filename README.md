@@ -40,9 +40,11 @@ prisma/
 
 ## Security
 
-- **Sessions:** the admin session is an HMAC-SHA256-signed, `httpOnly`, `sameSite=lax` cookie (`secure` in production). Changing `SESSION_SECRET` invalidates every existing session.
+- **Sessions:** the admin session is an HMAC-SHA256-signed, `httpOnly`, `sameSite=lax` cookie (`secure` in production). The signed token carries its own expiry (7 days) and is rejected after it, whatever the browser does with the cookie. Changing `SESSION_SECRET` or `ADMIN_PASSWORD` ends every existing session.
+- **No default secret:** in production the app refuses to sign or accept sessions unless `SESSION_SECRET` is at least 32 characters, and the login page says so. In development a random temporary secret is used if none is set.
 - **Constant-time checks:** passwords and session tokens are compared with `crypto.timingSafeEqual`.
 - **Two layers of auth:** `/admin` routes are protected by `proxy.ts`, and every mutating Server Action also calls `requireAuth()`. Calling an action directly doesn't get around the check.
+- **Tests:** `npm test` runs unit tests for session signing, expiry and password checks.
 - **Upload validation:** uploads are limited to JPEG, PNG, WEBP and GIF under 8 MB and saved under a random UUID filename.
 - **No path traversal:** the media route only serves plain filenames with an allow-listed extension.
 
@@ -60,7 +62,7 @@ npm run dev            # http://localhost:3000  (admin at /admin)
 | --- | --- | --- |
 | `DATABASE_URL` | SQLite file location | `file:./dev.db` |
 | `ADMIN_PASSWORD` | Admin login password | — |
-| `SESSION_SECRET` | Key used to sign session cookies | long random string |
+| `SESSION_SECRET` | Key used to sign session cookies. **Required in production**, at least 32 characters | `openssl rand -hex 32` |
 | `UPLOAD_DIR` | Where uploaded images are stored (optional) | `/data/uploads` |
 
 ## Deployment
@@ -113,8 +115,10 @@ Instagram, WhatsApp, location, and the list of categories) is in plain text with
 comments explaining each field.
 
 #### Change the admin password
-Open **`.env`** and change `ADMIN_PASSWORD`. Also change `SESSION_SECRET` to any
-long random text (this keeps logins secure). Restart the site after editing.
+Open **`.env`** and change `ADMIN_PASSWORD`. Also set `SESSION_SECRET` to long
+random text, at least 32 characters (this keeps logins secure; the live site will
+not let anyone log in without it). Restart the site after editing. Changing the
+password logs out everyone who was logged in.
 
 ---
 
